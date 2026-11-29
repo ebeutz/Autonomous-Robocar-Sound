@@ -1,0 +1,5 @@
+PowerShell: py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install flask pygame
+$env:CAR_TOKEN = "RobocarTest12345"
+.\.venv\Scripts\python.exe app.py
+Open http://localhost:8000; username car.
