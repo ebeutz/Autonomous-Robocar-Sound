@@ -161,6 +161,8 @@ The server can also run in a container with [Podman](https://podman.io). Install
 sudo apt install -y podman
 ```
 
+The image is based on Rocky Linux 10 and is built for the CPU of the machine that builds it. On a Raspberry Pi this needs a 64-bit operating system, because Rocky Linux 10 has no 32-bit ARM images.
+
 Build the image from the repository folder:
 
 ```bash
