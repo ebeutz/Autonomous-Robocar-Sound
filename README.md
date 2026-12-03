@@ -1,67 +1,12 @@
-
 # Autonomous Robocar Sound System
 
 A standalone audio system for an autonomous Robocar that allows users to play music, control volume, and send text-to-speech messages through a phone or computer.
 
 The audio system does not control the motors or interfere with autonomous driving. ROS 2 and Docker are optional.
 
-## 1. Testing on Windows (VS Code)
+The server is written in Rust and runs on Linux (Raspberry Pi OS, Ubuntu, Debian). Windows is not supported.
 
-Open the project folder in VS Code and open a PowerShell terminal.
-
-### Create a Python virtual environment
-
-```powershell
-py -m venv .venv
-```
-
-### Install the required libraries
-
-```powershell
-.\.venv\Scripts\python.exe -m pip install flask pygame
-```
-
-### Set the login password
-
-```powershell
-$env:CAR_TOKEN="YourPrivatePassword"
-```
-
-Replace YourPrivatePassword with your desired password.
-
-### Start the audio server
-
-```powershell
-.\.venv\Scripts\python.exe app.py
-```
-
-### Open the website on your computer
-
-Open the following address in your browser:
-
-http://localhost:8000
-
-Login credentials:
-- Username: car
-- Password: The password you set in the terminal.
-
-### Connect using your phone
-
-Open another terminal and run:
-
-```powershell
-ipconfig
-```
-
-Find your Wi-Fi IPv4 address.
-
-On your phone, open:
-
-http://YOUR_IPV4_ADDRESS:8000
-
-Both devices must be connected to the same Wi-Fi network.
-
-## 2. Running on Raspberry Pi (Linux)
+## 1. Running on Raspberry Pi (Linux)
 
 Open a terminal on the Raspberry Pi.
 
@@ -74,30 +19,32 @@ cd Autonomous-Robocar-Sound
 
 If the repository is private, GitHub authentication is required.
 
-### Update and install dependencies
+### Install system dependencies
 
 ```bash
 sudo apt update
-sudo apt install -y python3-venv espeak-ng python3-pygame
+sudo apt install -y build-essential pkg-config libasound2-dev espeak-ng curl
 ```
 
-### Create a Python virtual environment
+### Install Rust
 
 ```bash
-python3 -m venv --system-site-packages .venv
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 ```
 
-### Activate the virtual environment
+Accept the default installation, then load Rust into the current terminal:
 
 ```bash
-source .venv/bin/activate
+source "$HOME/.cargo/env"
 ```
 
-### Install the required libraries
+### Build the audio server
 
 ```bash
-pip install -r requirements.txt
+cargo build --release
 ```
+
+The first build downloads the Rust libraries and can take several minutes on a Raspberry Pi. Later builds are much faster.
 
 ### Set the login password
 
@@ -105,10 +52,14 @@ pip install -r requirements.txt
 export CAR_TOKEN='YourPrivatePassword'
 ```
 
+Replace YourPrivatePassword with your desired password (at least 12 characters).
+
 ### Start the audio server
 
+Run this from the repository folder, so the server finds the music/ folder:
+
 ```bash
-python app.py
+./target/release/robocar-sound
 ```
 
 ### Find the Raspberry Pi IP address
@@ -133,19 +84,26 @@ The phone and Raspberry Pi must be connected to the same network.
 
 A working speaker must be connected and configured on the Raspberry Pi.
 
-## 3. Adding Music
+## 2. Adding Music
 
 Place MP3, WAV, or OGG audio files inside the music/ folder.
 
-Refresh the website or restart the server if the new songs do not appear.
+Tap "Refresh status" on the website if new songs do not appear.
+
+To use a different folder, set `CAR_MUSIC_DIR` before starting the server:
+
+```bash
+export CAR_MUSIC_DIR=/path/to/music
+```
 
 Music files excluded by .gitignore must be transferred to the Raspberry Pi separately.
 
 No music is included in the repository.
 
-## 4. Audio Features
+## 3. Audio Features
 
 - Text-to-speech
+- Quick phrases (Excuse me, Clear path, Thank you) that speak with one tap
 - Music playback
 - Pause and resume music
 - Stop music
@@ -156,34 +114,33 @@ No music is included in the repository.
 
 Music automatically pauses during text-to-speech and resumes afterward unless manually paused or stopped.
 
-## 5. Restarting the Server
+The website uses no JavaScript. Every button submits a form and the page reloads with the result. Tap "Refresh status" to see changes made from another device or by ROS 2.
+
+## 4. Restarting the Server
 
 Press Ctrl+C in the terminal to stop the server.
 
-Windows:
-
-```powershell
-$env:CAR_TOKEN="YourPrivatePassword"
-.\.venv\Scripts\python.exe app.py
+```bash
+export CAR_TOKEN='YourPrivatePassword'
+./target/release/robocar-sound
 ```
 
-Raspberry Pi:
+The dependencies only need to be installed during the initial setup. Run `cargo build --release` again after pulling new changes.
+
+## 5. Optional ROS 2 Integration
+
+The ROS 2 bridge is a build option. Build it in a terminal where ROS 2 is sourced:
 
 ```bash
-source .venv/bin/activate
-export CAR_TOKEN='YourPrivatePassword'
-python app.py
+source /opt/ros/$ROS_DISTRO/setup.bash
+cargo build --release --features ros
 ```
 
-The dependencies only need to be installed during the initial setup.
-
-## 6. Optional ROS 2 Integration
-
-Run the application in a sourced ROS 2 environment with rclpy and std_msgs available.
+Then start the server with the bridge enabled:
 
 ```bash
 export ENABLE_ROS=1
-python app.py
+./target/release/robocar-sound
 ```
 
 Test text-to-speech from another sourced ROS 2 terminal:
@@ -196,7 +153,7 @@ The phone interface does not require ROS 2.
 
 Automatic situation-based music is not currently implemented.
 
-## 7. Optional Docker Setup
+## 6. Optional Docker Setup
 
 For Linux hosts with working ALSA audio:
 
@@ -205,15 +162,34 @@ export CAR_TOKEN='YourPrivatePassword'
 docker compose up --build
 ```
 
-Stop the native Python server before starting Docker.
+Stop the native server before starting Docker.
 
 The current Docker configuration is standalone and does not include ROS 2. Bluetooth and PipeWire audio may require additional configuration.
+
+## 7. HTTP API
+
+Scripts can control the car with the JSON API. Every request needs the login credentials, and POST requests also need the header `X-Car-Request: 1`.
+
+```bash
+curl -u car:YourPrivatePassword http://RASPBERRY_PI_IP:8000/api/status
+```
+
+```bash
+curl -u car:YourPrivatePassword -H 'X-Car-Request: 1' -H 'Content-Type: application/json' -d '{"text":"Hello"}' http://RASPBERRY_PI_IP:8000/api/speak
+```
+
+```bash
+curl -u car:YourPrivatePassword -H 'X-Car-Request: 1' -H 'Content-Type: application/json' -d '{"action":"play","track":"song.mp3"}' http://RASPBERRY_PI_IP:8000/api/music
+```
+
+`/api/music` actions are `play` (with `track`), `pause`, `resume`, `stop`, and `volume` (with `value` from 0 to 1).
 
 ## 8. Updating the Repository
 
 After making and testing changes locally:
 
 ```bash
+cargo test
 git add .
 git commit -m "Updated audio system"
 git push

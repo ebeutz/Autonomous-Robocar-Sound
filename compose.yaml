@@ -5,7 +5,6 @@ services:
       - '8000:8000'
     environment:
       CAR_TOKEN: ${CAR_TOKEN:?Set CAR_TOKEN}
-      SDL_AUDIODRIVER: alsa
     devices:
       - /dev/snd:/dev/snd
     volumes:

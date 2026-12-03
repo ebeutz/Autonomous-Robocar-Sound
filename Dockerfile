@@ -1,6 +1,13 @@
-FROM ubuntu:24.04
-RUN apt-get update && apt-get install -y python3 python3-flask python3-pygame espeak-ng alsa-utils && rm -rf /var/lib/apt/lists/*
+FROM rust:1-bookworm AS build
+RUN apt-get update && apt-get install -y --no-install-recommends libasound2-dev pkg-config && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+COPY Cargo.toml Cargo.lock ./
+COPY src ./src
+RUN cargo build --release --locked
+
+FROM debian:bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends libasound2 espeak-ng alsa-utils && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
-COPY app.py index.html ./
+COPY --from=build /src/target/release/robocar-sound /usr/local/bin/robocar-sound
 RUN mkdir music
-CMD ["python3","app.py"]
+CMD ["robocar-sound"]

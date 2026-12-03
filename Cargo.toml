@@ -1,0 +1,26 @@
+[package]
+name = "robocar-sound"
+version = "0.2.0"
+edition = "2024"
+rust-version = "1.87"
+description = "Phone-controlled audio system (music + text-to-speech) for an autonomous Robocar"
+publish = false
+
+[dependencies]
+base64 = "0.23"
+form_urlencoded = "1.2"
+rodio = { version = "0.23", default-features = false, features = ["playback", "mp3", "vorbis", "wav"] }
+serde_json = "1"
+tiny_http = "0.12"
+
+# Optional ROS 2 bridge. Build inside a sourced ROS 2 environment with
+# `cargo build --release --features ros`.
+futures = { version = "0.3", optional = true }
+r2r = { version = "0.9", optional = true }
+
+[features]
+ros = ["dep:r2r", "dep:futures"]
+
+[profile.release]
+lto = "thin"
+strip = true
