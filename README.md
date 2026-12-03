@@ -2,7 +2,7 @@
 
 A standalone audio system for an autonomous Robocar that allows users to play music, control volume, and send text-to-speech messages through a phone or computer.
 
-The audio system does not control the motors or interfere with autonomous driving. ROS 2 and Docker are optional.
+The audio system does not control the motors or interfere with autonomous driving. ROS 2 and Podman are optional.
 
 The server is written in Rust and runs on Linux (Raspberry Pi OS, Ubuntu, Debian). Windows is not supported.
 
@@ -153,18 +153,35 @@ The phone interface does not require ROS 2.
 
 Automatic situation-based music is not currently implemented.
 
-## 6. Optional Docker Setup
+## 6. Optional Podman Setup
 
-For Linux hosts with working ALSA audio:
+The server can also run in a container with [Podman](https://podman.io). Install it on the Raspberry Pi:
+
+```bash
+sudo apt install -y podman
+```
+
+Build the image from the repository folder:
+
+```bash
+podman build -t robocar-sound .
+```
+
+Start the container:
 
 ```bash
 export CAR_TOKEN='YourPrivatePassword'
-docker compose up --build
+podman run --rm --name robocar-sound -p 8000:8000 -e CAR_TOKEN --device /dev/snd --group-add keep-groups -v "$PWD/music:/app/music:ro,Z" robocar-sound
 ```
 
-Stop the native server before starting Docker.
+Press Ctrl+C to stop it.
 
-The current Docker configuration is standalone and does not include ROS 2. Bluetooth and PipeWire audio may require additional configuration.
+- `--device /dev/snd` gives the container the speaker, and `--group-add keep-groups` keeps your `audio` group membership so rootless Podman may use it. If there is no sound, check that your user is in the `audio` group (`groups`).
+- `-v "$PWD/music:/app/music:ro,Z"` shares the music/ folder with the container, read-only.
+
+Stop the native server before starting the container, since both use port 8000.
+
+The container is standalone and does not include ROS 2. Bluetooth and PipeWire audio may require additional configuration.
 
 ## 7. HTTP API
 
